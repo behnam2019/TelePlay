@@ -731,6 +731,33 @@ private fun PlayerControls(
             }
         }
 
+        // Playback controls at the very top
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 96.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ControlIconButton(
+                icon = Icons.Default.Replay10,
+                contentDescription = "Rewind",
+                onClick = onSeekBackward,
+                size = 56.dp,
+                iconSize = 32.dp
+            )
+            Spacer(modifier = Modifier.width(40.dp))
+            PlayPauseButton(isPlaying = isPlaying, onClick = onPlayPause)
+            Spacer(modifier = Modifier.width(40.dp))
+            ControlIconButton(
+                icon = Icons.Default.Forward10,
+                contentDescription = "Forward",
+                onClick = onSeekForward,
+                size = 56.dp,
+                iconSize = 32.dp
+            )
+        }
+
         // ── Bottom controls ──
         Column(
             modifier = Modifier
@@ -763,38 +790,6 @@ private fun PlayerControls(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
-
-            // Playback controls
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ControlIconButton(
-                    icon = Icons.Default.Replay10,
-                    contentDescription = "Rewind",
-                    onClick = onSeekBackward,
-                    size = 56.dp,
-                    iconSize = 32.dp
-                )
-
-                Spacer(modifier = Modifier.width(40.dp))
-
-                PlayPauseButton(
-                    isPlaying = isPlaying,
-                    onClick = onPlayPause
-                )
-
-                Spacer(modifier = Modifier.width(40.dp))
-
-                ControlIconButton(
-                    icon = Icons.Default.Forward10,
-                    contentDescription = "Forward",
-                    onClick = onSeekForward,
-                    size = 56.dp,
-                    iconSize = 32.dp
-                )
-            }
 
             // Keyboard shortcut hint
             Spacer(modifier = Modifier.height(16.dp))
