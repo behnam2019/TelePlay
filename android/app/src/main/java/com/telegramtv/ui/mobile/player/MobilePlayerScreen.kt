@@ -518,18 +518,18 @@ fun MobilePlayerControls(
 
             // Center Controls
             Row(
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier.align(Alignment.Center).offset(y = (-48).dp),
                 horizontalArrangement = Arrangement.spacedBy(64.dp), // More spaced
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onRewind, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.Replay10, "Rewind", tint = Color.White, modifier = Modifier.size(40.dp))
+                IconButton(onClick = onRewind, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Filled.Replay10, "Rewind", tint = Color.White, modifier = Modifier.size(32.dp))
                 }
 
                 IconButton(
                     onClick = onPlayPause,
                     modifier = Modifier
-                        .size(80.dp)
+                        .size(56.dp)
                         .background(Color.Black.copy(alpha = 0.5f), CircleShape)
                         .padding(4.dp)
                 ) {
@@ -537,12 +537,12 @@ fun MobilePlayerControls(
                         if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                         "Play/Pause",
                         tint = Color.White,
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier.size(32.dp)
                     )
                 }
 
-                IconButton(onClick = onForward, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.Forward10, "Forward", tint = Color.White, modifier = Modifier.size(40.dp))
+                IconButton(onClick = onForward, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Filled.Forward10, "Forward", tint = Color.White, modifier = Modifier.size(32.dp))
                 }
             }
 
