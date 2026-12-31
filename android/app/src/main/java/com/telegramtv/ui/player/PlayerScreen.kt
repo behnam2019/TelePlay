@@ -791,15 +791,6 @@ private fun PlayerControls(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Keyboard shortcut hint
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "Hold ◀▶ to fast seek  •  0-9 jump to %",
-                style = MaterialTheme.typography.bodySmall,
-                color = TVTextSecondary.copy(alpha = 0.4f),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }
