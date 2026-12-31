@@ -73,8 +73,9 @@ fun PlayerScreen(
     var centerLongPressJob by remember { mutableStateOf<Job?>(null) }
     var centerLongPressTriggered by remember { mutableStateOf(false) }
 
-    // Shared by the camera button and by long-pressing OK on the remote:
-    // capture the current frame + subtitle and upload to Wortbilder.
+    // Shared by the camera button, long-pressing OK, and the Menu key
+    // (three lines) on the remote: capture the current frame + subtitle
+    // and upload to Wortbilder.
     val saveWord: () -> Unit = {
         val pv = playerViewRef
         if (pv == null) {
@@ -118,6 +119,17 @@ fun PlayerScreen(
             .focusable()
             .onPreviewKeyEvent { event ->
                 val native = event.nativeKeyEvent
+                // Menu key (three lines): instant Wort speichern with one
+                // click, no waiting like long-press OK. Consume down, key
+                // repeats and up so no settings/menu opens; trigger once.
+                if (native.keyCode == KeyEvent.KEYCODE_MENU &&
+                    !uiState.showJumpDialog && !uiState.showSettings && uiState.error == null
+                ) {
+                    if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0) {
+                        saveWord()
+                    }
+                    return@onPreviewKeyEvent true
+                }
                 val isCenter = native.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
                     native.keyCode == KeyEvent.KEYCODE_ENTER
                 if (!isCenter || uiState.showJumpDialog || uiState.showSettings || uiState.error != null) {
