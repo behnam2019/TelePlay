@@ -73,9 +73,8 @@ fun PlayerScreen(
     var centerLongPressJob by remember { mutableStateOf<Job?>(null) }
     var centerLongPressTriggered by remember { mutableStateOf(false) }
 
-    // Shared by the camera button, long-pressing OK, and the Menu key
-    // (three lines) on the remote: capture the current frame + subtitle
-    // and upload to Wortbilder.
+    // Triggered by the Menu key (three lines, instant) or long-pressing
+    // OK on the remote: capture current frame + subtitle, upload to Wortbilder.
     val saveWord: () -> Unit = {
         val pv = playerViewRef
         if (pv == null) {
@@ -194,7 +193,7 @@ fun PlayerScreen(
                                 false
                             } else if (uiState.showControls) {
                                 // Controls visible: move focus between buttons
-                                // (Replay10 -> Play/Pause -> Forward10 -> Kamera).
+                                // (Replay10 -> Play/Pause -> Forward10).
                                 // Seeking happens by pressing OK on Replay10/Forward10.
                                 viewModel.showControls()
                                 false
@@ -208,7 +207,7 @@ fun PlayerScreen(
                                 false
                             } else if (uiState.showControls) {
                                 // Controls visible: move focus between buttons
-                                // (Replay10 -> Play/Pause -> Forward10 -> Kamera).
+                                // (Replay10 -> Play/Pause -> Forward10).
                                 // Seeking happens by pressing OK on Replay10/Forward10.
                                 viewModel.showControls()
                                 false
@@ -430,8 +429,7 @@ fun PlayerScreen(
                 onSettings = { viewModel.toggleSettings() },
                 onJumpTo = { viewModel.toggleJumpDialog() },
                 onSpeedCycle = { viewModel.cyclePlaybackSpeed() },
-                playPauseFocusRequester = playPauseFocusRequester,
-                onSaveWord = saveWord
+                playPauseFocusRequester = playPauseFocusRequester
             )
         }
 
@@ -471,7 +469,7 @@ fun PlayerScreen(
 
     // Focus management: when controls are visible, focus the Play/Pause
     // button so D-pad left/right can walk Replay10 -> Play/Pause ->
-    // Forward10 -> Kamera (Wort speichern). When controls hide, focus
+    // Forward10. When controls hide, focus
     // returns to the root so left/right seek again.
     LaunchedEffect(uiState.showControls, uiState.showSettings, uiState.showJumpDialog) {
         kotlinx.coroutines.delay(300)
@@ -781,8 +779,7 @@ private fun PlayerControls(
     onSettings: () -> Unit,
     onJumpTo: () -> Unit,
     onSpeedCycle: () -> Unit,
-    playPauseFocusRequester: FocusRequester,
-    onSaveWord: () -> Unit
+    playPauseFocusRequester: FocusRequester
 ) {
     Box(
         modifier = Modifier
@@ -888,14 +885,6 @@ private fun PlayerControls(
                 icon = Icons.Default.Forward10,
                 contentDescription = "Forward",
                 onClick = onSeekForward,
-                size = 56.dp,
-                iconSize = 32.dp
-            )
-            Spacer(modifier = Modifier.width(40.dp))
-            ControlIconButton(
-                icon = Icons.Default.PhotoCamera,
-                contentDescription = "Wort speichern",
-                onClick = onSaveWord,
                 size = 56.dp,
                 iconSize = 32.dp
             )
