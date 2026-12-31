@@ -736,7 +736,7 @@ private fun PlayerControls(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 48.dp, vertical = 32.dp)
+                .padding(start = 48.dp, end = 48.dp, top = 32.dp, bottom = 72.dp)
         ) {
             // Enhanced progress bar
             if (duration > 0) {
@@ -953,7 +953,7 @@ private fun PlayPauseButton(
         color = if (isFocused) TVPrimary else TVPrimary.copy(alpha = 0.9f),
         shape = CircleShape,
         modifier = Modifier
-            .size((80 * scale).dp)
+            .size((56 * scale).dp)
             .onFocusChanged { isFocused = it.isFocused }
             .then(
                 if (isFocused) Modifier.shadow(
@@ -968,7 +968,7 @@ private fun PlayPauseButton(
                 imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                 contentDescription = if (isPlaying) "Pause" else "Play",
                 tint = Color.White,
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier.size(32.dp)
             )
         }
     }
