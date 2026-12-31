@@ -63,6 +63,7 @@ fun PlayerScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val focusRequester = remember { FocusRequester() }
+    val playPauseFocusRequester = remember { FocusRequester() }
     var playerViewRef by remember { mutableStateOf<PlayerView?>(null) }
 
     // Handle back and save progress when leaving
@@ -86,26 +87,52 @@ fun PlayerScreen(
                                 uiState.showJumpDialog -> false // dialog handles it
                                 uiState.showSettings -> false   // settings handles it
                                 uiState.error != null -> false  // error overlay handles it
+                                // Controls visible: let the focused button handle OK
+                                uiState.showControls -> {
+                                    viewModel.showControls()
+                                    false
+                                }
                                 else -> {
                                     viewModel.togglePlayback()
+                                    viewModel.showControls()
                                     true
                                 }
                             }
                         }
                         KeyEvent.KEYCODE_DPAD_LEFT -> {
-                            if (!uiState.showSettings && !uiState.showJumpDialog && uiState.error == null) {
+                            if (uiState.showSettings || uiState.showJumpDialog || uiState.error != null) {
+                                false
+                            } else if (uiState.showControls) {
+                                // Controls visible: move focus between buttons
+                                // (Replay10 -> Play/Pause -> Forward10 -> Kamera).
+                                // Seeking happens by pressing OK on Replay10/Forward10.
+                                viewModel.showControls()
+                                false
+                            } else {
                                 viewModel.seekBackward()
                                 true
-                            } else false
+                            }
                         }
                         KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                            if (!uiState.showSettings && !uiState.showJumpDialog && uiState.error == null) {
+                            if (uiState.showSettings || uiState.showJumpDialog || uiState.error != null) {
+                                false
+                            } else if (uiState.showControls) {
+                                // Controls visible: move focus between buttons
+                                // (Replay10 -> Play/Pause -> Forward10 -> Kamera).
+                                // Seeking happens by pressing OK on Replay10/Forward10.
+                                viewModel.showControls()
+                                false
+                            } else {
                                 viewModel.seekForward()
                                 true
-                            } else false
+                            }
                         }
                         KeyEvent.KEYCODE_DPAD_UP -> {
                             if (uiState.showSettings || uiState.showJumpDialog || uiState.error != null) {
+                                false
+                            } else if (uiState.showControls) {
+                                // Move focus up to the top bar buttons
+                                viewModel.showControls()
                                 false
                             } else {
                                 viewModel.toggleSettings()
@@ -114,6 +141,10 @@ fun PlayerScreen(
                         }
                         KeyEvent.KEYCODE_DPAD_DOWN -> {
                             if (uiState.showSettings || uiState.showJumpDialog || uiState.error != null) {
+                                false
+                            } else if (uiState.showControls) {
+                                // Move focus down (e.g. to the seek bar)
+                                viewModel.showControls()
                                 false
                             } else {
                                 viewModel.showControls()
@@ -309,6 +340,7 @@ fun PlayerScreen(
                 onSettings = { viewModel.toggleSettings() },
                 onJumpTo = { viewModel.toggleJumpDialog() },
                 onSpeedCycle = { viewModel.cyclePlaybackSpeed() },
+                playPauseFocusRequester = playPauseFocusRequester,
                 onSaveWord = {
                     val pv = playerViewRef
                     if (pv == null) {
@@ -372,11 +404,18 @@ fun PlayerScreen(
         }
     }
 
-    // Request focus on launch
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(100)
+    // Focus management: when controls are visible, focus the Play/Pause
+    // button so D-pad left/right can walk Replay10 -> Play/Pause ->
+    // Forward10 -> Kamera (Wort speichern). When controls hide, focus
+    // returns to the root so left/right seek again.
+    LaunchedEffect(uiState.showControls, uiState.showSettings, uiState.showJumpDialog) {
+        kotlinx.coroutines.delay(300)
         try {
-            focusRequester.requestFocus()
+            if (uiState.showControls && !uiState.showSettings && !uiState.showJumpDialog && uiState.error == null) {
+                playPauseFocusRequester.requestFocus()
+            } else if (!uiState.showControls) {
+                focusRequester.requestFocus()
+            }
         } catch (e: IllegalStateException) {
             // Ignore
         }
@@ -677,6 +716,7 @@ private fun PlayerControls(
     onSettings: () -> Unit,
     onJumpTo: () -> Unit,
     onSpeedCycle: () -> Unit,
+    playPauseFocusRequester: FocusRequester,
     onSaveWord: () -> Unit
 ) {
     Box(
@@ -777,7 +817,7 @@ private fun PlayerControls(
                 iconSize = 32.dp
             )
             Spacer(modifier = Modifier.width(40.dp))
-            PlayPauseButton(isPlaying = isPlaying, onClick = onPlayPause)
+            PlayPauseButton(isPlaying = isPlaying, onClick = onPlayPause, focusRequester = playPauseFocusRequester)
             Spacer(modifier = Modifier.width(40.dp))
             ControlIconButton(
                 icon = Icons.Default.Forward10,
@@ -963,7 +1003,8 @@ private fun TimeDisplay(time: String) {
 @Composable
 private fun PlayPauseButton(
     isPlaying: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    focusRequester: FocusRequester? = null
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
@@ -978,6 +1019,7 @@ private fun PlayPauseButton(
         shape = CircleShape,
         modifier = Modifier
             .size((56 * scale).dp)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { isFocused = it.isFocused }
             .then(
                 if (isFocused) Modifier.shadow(
