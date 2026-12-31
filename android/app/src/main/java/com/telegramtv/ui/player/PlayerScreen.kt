@@ -1,6 +1,7 @@
 package com.telegramtv.ui.player
 
 import android.view.KeyEvent
+import android.widget.Toast
 import android.view.ViewGroup
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
@@ -62,6 +63,7 @@ fun PlayerScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val focusRequester = remember { FocusRequester() }
+    var playerViewRef by remember { mutableStateOf<PlayerView?>(null) }
 
     // Handle back and save progress when leaving
     DisposableEffect(Unit) {
@@ -199,6 +201,7 @@ fun PlayerScreen(
         AndroidView(
             factory = { context ->
                 PlayerView(context).apply {
+                    playerViewRef = this
                     useController = false
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -305,7 +308,33 @@ fun PlayerScreen(
                 onBack = onBackClick,
                 onSettings = { viewModel.toggleSettings() },
                 onJumpTo = { viewModel.toggleJumpDialog() },
-                onSpeedCycle = { viewModel.cyclePlaybackSpeed() }
+                onSpeedCycle = { viewModel.cyclePlaybackSpeed() },
+                onSaveWord = {
+                    val pv = playerViewRef
+                    if (pv == null) {
+                        Toast.makeText(context, "Foto nicht möglich", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Wort wird gespeichert …", Toast.LENGTH_SHORT).show()
+                        val subtitle = try {
+                            viewModel.exoPlayer.currentCues.cues
+                                .mapNotNull { it.text?.toString() }
+                                .joinToString("\n")
+                        } catch (e: Exception) { "" }
+                        Wortbilder.captureAndUpload(
+                            playerView = pv,
+                            subtitle = subtitle,
+                            title = uiState.file?.fileName ?: "",
+                            positionMs = uiState.currentPosition,
+                            durationMs = uiState.duration
+                        ) { ok ->
+                            Toast.makeText(
+                                context,
+                                if (ok) "Gespeichert ✅ Wortbilder" else "Speichern fehlgeschlagen",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
             )
         }
 
@@ -647,7 +676,8 @@ private fun PlayerControls(
     onBack: () -> Unit,
     onSettings: () -> Unit,
     onJumpTo: () -> Unit,
-    onSpeedCycle: () -> Unit
+    onSpeedCycle: () -> Unit,
+    onSaveWord: () -> Unit
 ) {
     Box(
         modifier = Modifier
@@ -753,6 +783,14 @@ private fun PlayerControls(
                 icon = Icons.Default.Forward10,
                 contentDescription = "Forward",
                 onClick = onSeekForward,
+                size = 56.dp,
+                iconSize = 32.dp
+            )
+            Spacer(modifier = Modifier.width(40.dp))
+            ControlIconButton(
+                icon = Icons.Default.PhotoCamera,
+                contentDescription = "Wort speichern",
+                onClick = onSaveWord,
                 size = 56.dp,
                 iconSize = 32.dp
             )
