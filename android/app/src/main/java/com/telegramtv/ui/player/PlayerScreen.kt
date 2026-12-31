@@ -40,6 +40,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,10 +69,43 @@ fun PlayerScreen(
     val focusRequester = remember { FocusRequester() }
     val playPauseFocusRequester = remember { FocusRequester() }
     var playerViewRef by remember { mutableStateOf<PlayerView?>(null) }
+    val coroutineScope = rememberCoroutineScope()
+    var centerLongPressJob by remember { mutableStateOf<Job?>(null) }
+    var centerLongPressTriggered by remember { mutableStateOf(false) }
+
+    // Shared by the camera button and by long-pressing OK on the remote:
+    // capture the current frame + subtitle and upload to Wortbilder.
+    val saveWord: () -> Unit = {
+        val pv = playerViewRef
+        if (pv == null) {
+            Toast.makeText(context, "Foto nicht möglich", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(context, "Wort wird gespeichert …", Toast.LENGTH_SHORT).show()
+            val subtitle = try {
+                viewModel.exoPlayer.currentCues.cues
+                    .mapNotNull { it.text?.toString() }
+                    .joinToString("\n")
+            } catch (e: Exception) { "" }
+            Wortbilder.captureAndUpload(
+                playerView = pv,
+                subtitle = subtitle,
+                title = uiState.file?.fileName ?: "",
+                positionMs = uiState.currentPosition,
+                durationMs = uiState.duration
+            ) { ok ->
+                Toast.makeText(
+                    context,
+                    if (ok) "Gespeichert ✅ Wortbilder" else "Speichern fehlgeschlagen",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
 
     // Handle back and save progress when leaving
     DisposableEffect(Unit) {
         onDispose {
+            centerLongPressJob?.cancel()
             viewModel.onLeavePlayer()
         }
     }
@@ -79,25 +116,66 @@ fun PlayerScreen(
             .background(Color.Black)
             .focusRequester(focusRequester)
             .focusable()
+            .onPreviewKeyEvent { event ->
+                val native = event.nativeKeyEvent
+                val isCenter = native.keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+                    native.keyCode == KeyEvent.KEYCODE_ENTER
+                if (!isCenter || uiState.showJumpDialog || uiState.showSettings || uiState.error != null) {
+                    false
+                } else when (native.action) {
+                    KeyEvent.ACTION_DOWN -> {
+                        // Start the long-press timer once; key repeats while
+                        // holding must not trigger Wort speichern again.
+                        if (native.repeatCount == 0) {
+                            centerLongPressTriggered = false
+                            centerLongPressJob?.cancel()
+                            centerLongPressJob = coroutineScope.launch {
+                                delay(600)
+                                centerLongPressTriggered = true
+                                saveWord()
+                            }
+                        }
+                        // Let the focused button see the press as usual.
+                        false
+                    }
+                    KeyEvent.ACTION_UP -> {
+                        centerLongPressJob?.cancel()
+                        centerLongPressJob = null
+                        when {
+                            // Long press already saved the word: swallow the
+                            // release so it does not also toggle play/pause
+                            // or activate the focused button.
+                            centerLongPressTriggered -> {
+                                centerLongPressTriggered = false
+                                true
+                            }
+                            // Short press with controls hidden: play/pause.
+                            !uiState.showControls -> {
+                                viewModel.togglePlayback()
+                                viewModel.showControls()
+                                true
+                            }
+                            // Short press with controls visible: the focused
+                            // button handles OK.
+                            else -> false
+                        }
+                    }
+                    else -> false
+                }
+            }
             .onKeyEvent { event ->
                 if (event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
                     when (event.nativeKeyEvent.keyCode) {
                         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                            when {
-                                uiState.showJumpDialog -> false // dialog handles it
-                                uiState.showSettings -> false   // settings handles it
-                                uiState.error != null -> false  // error overlay handles it
-                                // Controls visible: let the focused button handle OK
-                                uiState.showControls -> {
-                                    viewModel.showControls()
-                                    false
-                                }
-                                else -> {
-                                    viewModel.togglePlayback()
-                                    viewModel.showControls()
-                                    true
-                                }
+                            // OK is handled in onPreviewKeyEvent above:
+                            // short press = play/pause or focused button,
+                            // long press (600 ms) = Wort speichern.
+                            if (uiState.showControls && !uiState.showJumpDialog &&
+                                !uiState.showSettings && uiState.error == null
+                            ) {
+                                viewModel.showControls()
                             }
+                            false
                         }
                         KeyEvent.KEYCODE_DPAD_LEFT -> {
                             if (uiState.showSettings || uiState.showJumpDialog || uiState.error != null) {
@@ -341,32 +419,7 @@ fun PlayerScreen(
                 onJumpTo = { viewModel.toggleJumpDialog() },
                 onSpeedCycle = { viewModel.cyclePlaybackSpeed() },
                 playPauseFocusRequester = playPauseFocusRequester,
-                onSaveWord = {
-                    val pv = playerViewRef
-                    if (pv == null) {
-                        Toast.makeText(context, "Foto nicht möglich", Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(context, "Wort wird gespeichert …", Toast.LENGTH_SHORT).show()
-                        val subtitle = try {
-                            viewModel.exoPlayer.currentCues.cues
-                                .mapNotNull { it.text?.toString() }
-                                .joinToString("\n")
-                        } catch (e: Exception) { "" }
-                        Wortbilder.captureAndUpload(
-                            playerView = pv,
-                            subtitle = subtitle,
-                            title = uiState.file?.fileName ?: "",
-                            positionMs = uiState.currentPosition,
-                            durationMs = uiState.duration
-                        ) { ok ->
-                            Toast.makeText(
-                                context,
-                                if (ok) "Gespeichert ✅ Wortbilder" else "Speichern fehlgeschlagen",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
-                }
+                onSaveWord = saveWord
             )
         }
 
